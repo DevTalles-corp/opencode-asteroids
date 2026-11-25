@@ -64,6 +64,7 @@ const POINTS = [0, 100, 50, 20];  // puntos por tamaño
 const POWERUP_MAX_ON_SCREEN = 2;  // máx. items de velocidad simultáneos
 const SPEED_BOOST_DURATION = 5;   // segundos de "Velocidad"
 const SPEED_BOOST_MULT    = 2;    // multiplicador de empuje
+const SHOOTING_STAR_TTL   = 5;    // segundos antes de desvanecerse
 
 class Asteroid {
   constructor(x, y, size = 3) {
@@ -117,6 +118,67 @@ class Asteroid {
       ctx.lineTo(this.verts[i][0], this.verts[i][1]);
     ctx.closePath();
     ctx.stroke();
+    ctx.restore();
+  }
+}
+
+// ── Estrella fugaz ────────────────────────────────────────────────────────────
+class ShootingStar extends Asteroid {
+  constructor(x, y) {
+    super(x, y, 1);
+    this.radius = 10;
+    const speed = rand(180, 240);
+    this.vx = Math.cos(this.rot) * speed;
+    this.vy = Math.sin(this.rot) * speed;
+    this.life = SHOOTING_STAR_TTL;
+    this.ttl  = this.life;
+  }
+
+  update(dt) {
+    super.update(dt);
+    this.ttl -= dt;
+    if (this.ttl <= 0) this.dead = true;
+  }
+
+  split() { return []; }
+
+  draw() {
+    const alpha = Math.max(this.ttl / this.life, 0);
+    const speed = Math.hypot(this.vx, this.vy) || 1;
+    const ux = this.vx / speed;
+    const uy = this.vy / speed;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // Estela orientada en sentido contrario a la velocidad
+    ctx.strokeStyle = '#ff4fd8';
+    ctx.lineWidth   = 1.5;
+    ctx.lineCap     = 'round';
+    ctx.beginPath();
+    ctx.moveTo(this.x, this.y);
+    ctx.lineTo(this.x - ux * 26, this.y - uy * 26);
+    ctx.stroke();
+
+    // Destello en 4 puntas
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.rot);
+    ctx.beginPath();
+    ctx.moveTo(-this.radius, 0);
+    ctx.lineTo(-3, 0);
+    ctx.lineTo(0, -this.radius);
+    ctx.lineTo(0, -3);
+    ctx.lineTo(this.radius, 0);
+    ctx.lineTo(3, 0);
+    ctx.lineTo(0, this.radius);
+    ctx.lineTo(0, 3);
+    ctx.closePath();
+    ctx.fillStyle = '#ff4fd8';
+    ctx.strokeStyle = '#ff4fd8';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fill();
+
     ctx.restore();
   }
 }
@@ -294,6 +356,13 @@ function spawnAsteroids(count) {
     } while (Math.hypot(x - W / 2, y - H / 2) < SAFE_DIST);
     asteroids.push(new Asteroid(x, y, 3));
   }
+
+  let sx, sy;
+  do {
+    sx = rand(0, W);
+    sy = rand(0, H);
+  } while (Math.hypot(sx - W / 2, sy - H / 2) < SAFE_DIST);
+  asteroids.push(new ShootingStar(sx, sy));
 }
 
 function initGame() {
@@ -348,6 +417,7 @@ function update(dt) {
     particles.forEach(p => p.update(dt));
     particles = particles.filter(p => !p.dead);
     asteroids.forEach(a => a.update(dt));
+    asteroids = asteroids.filter(a => !a.dead);
     if (deadTimer <= 0) { state = 'playing'; ship.reset(); }
     return;
   }
