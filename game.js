@@ -65,6 +65,12 @@ const POWERUP_MAX_ON_SCREEN = 2;  // máx. items de velocidad simultáneos
 const SPEED_BOOST_DURATION = 5;   // segundos de "Velocidad"
 const SPEED_BOOST_MULT    = 2;    // multiplicador de empuje
 const SHOOTING_STAR_TTL   = 5;    // segundos antes de desvanecerse
+const SHIELD_MAX_ENERGY    = 100;  // energía máxima del escudo
+const SHIELD_DRAIN_RATE    = 40;   // energía/s consumida estando activo
+const SHIELD_RECHARGE_RATE = 18;   // energía/s recuperada estando inactivo
+const SHIELD_RECHARGE_DELAY = 0.6; // s antes de recargar tras soltar/agotar
+const SHIELD_RADIUS        = 30;   // radio visual y de colisión
+const SHIELD_HIT_COST      = 20;   // energía extra por impacto bloqueado
 
 class Asteroid {
   constructor(x, y, size = 3) {
@@ -198,6 +204,9 @@ class Ship {
     this.invincible    = 3;
     this.shootCooldown = 0;
     this.speedBoost    = 0;
+    this.shieldEnergy  = SHIELD_MAX_ENERGY;
+    this.shieldActive  = false;
+    this.shieldRechargeDelay = 0;
     this.dead          = false;
   }
 
@@ -206,6 +215,22 @@ class Ship {
     if (this.invincible    > 0) this.invincible    -= dt;
     if (this.shootCooldown > 0) this.shootCooldown -= dt;
     if (this.speedBoost    > 0) this.speedBoost    -= dt;
+
+    // Escudo: se mantiene pulsado Shift para activarlo
+    const wantShield = keys['ShiftLeft'] || keys['ShiftRight'];
+    if (wantShield && this.shieldEnergy > 0) {
+      this.shieldActive = true;
+      this.shieldEnergy = Math.max(0, this.shieldEnergy - SHIELD_DRAIN_RATE * dt);
+      if (this.shieldEnergy === 0) this.shieldRechargeDelay = SHIELD_RECHARGE_DELAY;
+    } else {
+      if (this.shieldActive) this.shieldRechargeDelay = SHIELD_RECHARGE_DELAY;
+      this.shieldActive = false;
+      if (this.shieldRechargeDelay > 0) {
+        this.shieldRechargeDelay -= dt;
+      } else {
+        this.shieldEnergy = Math.min(SHIELD_MAX_ENERGY, this.shieldEnergy + SHIELD_RECHARGE_RATE * dt);
+      }
+    }
 
     const ROT   = 3.5;   // rad/s
     const THRUST = (this.speedBoost > 0 ? SPEED_BOOST_MULT : 1) * 260;  // px/s²
@@ -267,6 +292,22 @@ class Ship {
     }
 
     ctx.restore();
+
+    // Escudo activo
+    if (this.shieldActive) {
+      const energyRatio = this.shieldEnergy / SHIELD_MAX_ENERGY;
+      const alpha = 0.35 + 0.25 * energyRatio;
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.beginPath();
+      ctx.arc(0, 0, SHIELD_RADIUS, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0, 200, 255, 0.08)';
+      ctx.fill();
+      ctx.strokeStyle = `rgba(0, 200, 255, ${alpha.toFixed(2)})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 }
 
@@ -459,11 +500,19 @@ function update(dt) {
   if (ship.invincible <= 0) {
     for (const a of asteroids) {
       if (dist(ship, a) < ship.radius + a.radius * 0.82) {
-        killShip();
+        if (ship.shieldActive) {
+          a.dead = true;
+          explode(a.x, a.y, a.size * 5);
+          ship.shieldEnergy = Math.max(0, ship.shieldEnergy - SHIELD_HIT_COST);
+          if (ship.shieldEnergy === 0) ship.shieldRechargeDelay = SHIELD_RECHARGE_DELAY;
+        } else {
+          killShip();
+        }
         break;
       }
     }
   }
+  asteroids = asteroids.filter(a => !a.dead);
 
   // Nave vs power-up
   for (const pu of powerUps) {
@@ -511,6 +560,17 @@ function drawHUD() {
     ctx.fillStyle = '#0cf';
     ctx.fillRect(BAR_X + 1, BAR_Y + 1,
                  (BAR_W - 2) * (ship.speedBoost / SPEED_BOOST_DURATION), BAR_H - 2);
+  }
+
+  // Barra de energía del escudo (siempre visible)
+  {
+    const BAR_X = 14, BAR_Y = 52, BAR_W = 120, BAR_H = 8;
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(BAR_X, BAR_Y, BAR_W, BAR_H);
+    ctx.fillStyle = '#0cf';
+    ctx.fillRect(BAR_X + 1, BAR_Y + 1,
+                 (BAR_W - 2) * (ship.shieldEnergy / SHIELD_MAX_ENERGY), BAR_H - 2);
   }
 
   ctx.textAlign = 'center';
