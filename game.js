@@ -61,9 +61,11 @@ class Bullet {
 const RADII  = [0, 16, 30, 50];   // por tamaño 1, 2, 3
 const SPEEDS = [0, 85, 55, 32];   // velocidad base por tamaño
 const POINTS = [0, 100, 50, 20];  // puntos por tamaño
-const POWERUP_MAX_ON_SCREEN = 2;  // máx. items de velocidad simultáneos
+const POWERUP_MAX_ON_SCREEN = 2;  // máx. power-ups simultáneos
 const SPEED_BOOST_DURATION = 5;   // segundos de "Velocidad"
 const SPEED_BOOST_MULT    = 2;    // multiplicador de empuje
+const TRIPLE_SHOT_DURATION = 5;   // segundos de "Disparo triple"
+const TRIPLE_SHOT_GAP      = 10;  // separación lateral entre balas
 const SHOOTING_STAR_TTL   = 5;    // segundos antes de desvanecerse
 
 class Asteroid {
@@ -198,6 +200,7 @@ class Ship {
     this.invincible    = 3;
     this.shootCooldown = 0;
     this.speedBoost    = 0;
+    this.tripleShot    = 0;
     this.dead          = false;
   }
 
@@ -206,6 +209,7 @@ class Ship {
     if (this.invincible    > 0) this.invincible    -= dt;
     if (this.shootCooldown > 0) this.shootCooldown -= dt;
     if (this.speedBoost    > 0) this.speedBoost    -= dt;
+    if (this.tripleShot    > 0) this.tripleShot    -= dt;
 
     const ROT   = 3.5;   // rad/s
     const THRUST = (this.speedBoost > 0 ? SPEED_BOOST_MULT : 1) * 260;  // px/s²
@@ -230,8 +234,20 @@ class Ship {
     if (this.shootCooldown > 0 || this.dead) return [];
     this.shootCooldown = 0.2;
     const NOSE = 21;
-    const ox = this.x + Math.cos(this.angle) * NOSE;
-    const oy = this.y + Math.sin(this.angle) * NOSE;
+    const px = Math.cos(this.angle);
+    const py = Math.sin(this.angle);
+    const ox = this.x + px * NOSE;
+    const oy = this.y + py * NOSE;
+
+    if (this.tripleShot > 0) {
+      const dx = -py * TRIPLE_SHOT_GAP;
+      const dy =  px * TRIPLE_SHOT_GAP;
+      return [
+        new Bullet(ox - dx, oy - dy, this.angle),
+        new Bullet(ox, oy, this.angle),
+        new Bullet(ox + dx, oy + dy, this.angle),
+      ];
+    }
     return [new Bullet(ox, oy, this.angle)];
   }
 
@@ -304,9 +320,10 @@ class Particle {
 
 // ── Power-up "Velocidad" ─────────────────────────────────────────────────────
 class PowerUp {
-  constructor(x, y) {
+  constructor(x, y, type = 'speed') {
     this.x = x;
     this.y = y;
+    this.type = type;   // 'speed' | 'triple'
     this.radius = 10;
     this.dead = false;
     this.ttl = 10;  // desaparece si no se recoge en 10s
@@ -324,18 +341,19 @@ class PowerUp {
   }
 
   draw() {
+    const isTriple = this.type === 'triple';
     ctx.save();
     ctx.translate(this.x, this.y);
-    ctx.strokeStyle = '#0cf';
+    ctx.strokeStyle = isTriple ? '#ffdf00' : '#0cf';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = '#0cf';
+    ctx.fillStyle = isTriple ? '#ffdf00' : '#0cf';
     ctx.font = 'bold 13px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('V', 0, 1);
+    ctx.fillText(isTriple ? 'T' : 'V', 0, 1);
     ctx.restore();
   }
 }
@@ -448,7 +466,7 @@ function update(dt) {
         explode(a.x, a.y, a.size * 5);
         newAsteroids.push(...a.split());
         if (powerUps.length < POWERUP_MAX_ON_SCREEN)
-          powerUps.push(new PowerUp(a.x, a.y));
+          powerUps.push(new PowerUp(a.x, a.y, Math.random() < 0.5 ? 'speed' : 'triple'));
       }
     }
   }
@@ -469,7 +487,8 @@ function update(dt) {
   for (const pu of powerUps) {
     if (dist(ship, pu) < ship.radius + pu.radius) {
       pu.dead = true;
-      ship.speedBoost = SPEED_BOOST_DURATION;
+      if (pu.type === 'triple') ship.tripleShot = TRIPLE_SHOT_DURATION;
+      else                      ship.speedBoost = SPEED_BOOST_DURATION;
     }
   }
   powerUps = powerUps.filter(pu => !pu.dead);
@@ -496,6 +515,15 @@ function drawLifeIcon(x, y) {
   ctx.restore();
 }
 
+function drawPowerBar(y, ratio, color) {
+  const BAR_X = 14, BAR_W = 120, BAR_H = 8;
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(BAR_X, y, BAR_W, BAR_H);
+  ctx.fillStyle = color;
+  ctx.fillRect(BAR_X + 1, y + 1, (BAR_W - 2) * Math.max(ratio, 0), BAR_H - 2);
+}
+
 function drawHUD() {
   ctx.fillStyle = '#fff';
   ctx.font = '15px monospace';
@@ -503,14 +531,13 @@ function drawHUD() {
   ctx.textAlign = 'left';
   ctx.fillText(`SCORE  ${score}`, 14, 26);
 
+  let barY = 38;
   if (ship.speedBoost > 0) {
-    const BAR_X = 14, BAR_Y = 38, BAR_W = 120, BAR_H = 8;
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(BAR_X, BAR_Y, BAR_W, BAR_H);
-    ctx.fillStyle = '#0cf';
-    ctx.fillRect(BAR_X + 1, BAR_Y + 1,
-                 (BAR_W - 2) * (ship.speedBoost / SPEED_BOOST_DURATION), BAR_H - 2);
+    drawPowerBar(barY, ship.speedBoost / SPEED_BOOST_DURATION, '#0cf');
+    barY += 12;
+  }
+  if (ship.tripleShot > 0) {
+    drawPowerBar(barY, ship.tripleShot / TRIPLE_SHOT_DURATION, '#ffdf00');
   }
 
   ctx.textAlign = 'center';
@@ -519,6 +546,17 @@ function drawHUD() {
   for (let i = 0; i < lives; i++)
     drawLifeIcon(W - 16 - i * 22, 18);
 
+}
+
+function drawControls() {
+  const X = 14;
+  const TOP = H - 42;
+  ctx.textAlign = 'left';
+  ctx.font = '12px monospace';
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.fillText('ESPACIO — disparar', X, TOP);
+  ctx.fillText('←/→ o A/D — rotar', X, TOP + 14);
+  ctx.fillText('↑ o W — propulsar', X, TOP + 28);
 }
 
 function drawOverlay(title, sub) {
@@ -542,6 +580,7 @@ function draw() {
   ship.draw();
 
   drawHUD();
+  drawControls();
 
   if (state === 'gameover')
     drawOverlay('GAME OVER', `PUNTAJE: ${score}   —   ESPACIO PARA REINICIAR`);
