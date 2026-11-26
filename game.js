@@ -66,6 +66,96 @@ const SPEED_BOOST_DURATION = 5;   // segundos de "Velocidad"
 const SPEED_BOOST_MULT    = 2;    // multiplicador de empuje
 const SHOOTING_STAR_TTL   = 5;    // segundos antes de desvanecerse
 
+// ── Skins ─────────────────────────────────────────────────────────────────────
+const SKIN_KEY = 'asteroids.skin';
+
+const SKINS = [
+  {
+    name: 'Clásica',
+    color: '#fff',
+    flame: 'rgba(255,130,0,0.85)',
+    drawBody() {
+      ctx.beginPath();
+      ctx.moveTo( 20,  0);
+      ctx.lineTo(-12, -9);
+      ctx.lineTo( -7,  0);
+      ctx.lineTo(-12,  9);
+      ctx.closePath();
+      ctx.stroke();
+    },
+  },
+  {
+    name: 'Flecha',
+    color: '#0cf',
+    flame: 'rgba(0,200,255,0.9)',
+    drawBody() {
+      ctx.beginPath();
+      ctx.moveTo( 22,  0);
+      ctx.lineTo(-10, -11);
+      ctx.lineTo(-16,  0);
+      ctx.lineTo(-10,  11);
+      ctx.closePath();
+      ctx.stroke();
+    },
+  },
+  {
+    name: 'Interceptor',
+    color: '#ff4fd8',
+    flame: 'rgba(255,79,216,0.9)',
+    drawBody() {
+      ctx.beginPath();
+      ctx.moveTo( 20,  0);
+      ctx.lineTo( -4, -12);
+      ctx.lineTo(-12,  -6);
+      ctx.lineTo(-12,   6);
+      ctx.lineTo( -4,  12);
+      ctx.closePath();
+      ctx.stroke();
+    },
+  },
+  {
+    name: 'Stealth',
+    color: '#5fff5f',
+    flame: 'rgba(95,255,95,0.85)',
+    drawBody() {
+      ctx.beginPath();
+      ctx.moveTo( 20,  0);
+      ctx.lineTo(-14,  -4);
+      ctx.lineTo(-10, -11);
+      ctx.lineTo( -6,   0);
+      ctx.lineTo(-10,  11);
+      ctx.lineTo(-14,   4);
+      ctx.closePath();
+      ctx.stroke();
+    },
+  },
+  {
+    name: 'Lanza',
+    color: '#ffd23f',
+    flame: 'rgba(255,210,63,0.9)',
+    drawBody() {
+      ctx.beginPath();
+      ctx.moveTo( 22,  0);
+      ctx.lineTo(-12, -7);
+      ctx.lineTo(-12,  7);
+      ctx.closePath();
+      ctx.stroke();
+    },
+  },
+];
+
+let currentSkin = 0;
+try {
+  const saved = parseInt(localStorage.getItem(SKIN_KEY), 10);
+  if (Number.isInteger(saved) && saved >= 0 && saved < SKINS.length)
+    currentSkin = saved;
+} catch (e) {}
+
+function cycleSkin() {
+  currentSkin = (currentSkin + 1) % SKINS.length;
+  try { localStorage.setItem(SKIN_KEY, String(currentSkin)); } catch (e) {}
+}
+
 class Asteroid {
   constructor(x, y, size = 3) {
     this.x    = x;
@@ -243,18 +333,12 @@ class Ship {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
-    ctx.strokeStyle = '#fff';
+    const skin = SKINS[currentSkin];
+    ctx.strokeStyle = skin.color;
     ctx.lineWidth   = 1.5;
     ctx.lineJoin    = 'round';
 
-    // Silueta clásica: triángulo con muesca trasera
-    ctx.beginPath();
-    ctx.moveTo( 20,  0);   // nariz
-    ctx.lineTo(-12, -9);   // ala izquierda
-    ctx.lineTo( -7,  0);   // muesca trasera
-    ctx.lineTo(-12,  9);   // ala derecha
-    ctx.closePath();
-    ctx.stroke();
+    skin.drawBody();
 
     // Llama del propulsor
     if (this.thrusting && Math.random() > 0.35) {
@@ -262,7 +346,7 @@ class Ship {
       ctx.moveTo(-8, -4);
       ctx.lineTo(-8 - rand(6, 14), 0);
       ctx.lineTo(-8,  4);
-      ctx.strokeStyle = this.speedBoost > 0 ? 'rgba(0, 200, 255, 0.9)' : 'rgba(255, 130, 0, 0.85)';
+      ctx.strokeStyle = this.speedBoost > 0 ? 'rgba(0, 200, 255, 0.9)' : skin.flame;
       ctx.stroke();
     }
 
@@ -427,6 +511,9 @@ function update(dt) {
     bullets.push(...ship.tryShoot());
   }
 
+  // Cambiar skin
+  if (pressed('KeyC')) cycleSkin();
+
   ship.update(dt);
   bullets.forEach(b => b.update(dt));
   asteroids.forEach(a => a.update(dt));
@@ -480,19 +567,15 @@ function update(dt) {
 
 // ── Draw ──────────────────────────────────────────────────────────────────────
 function drawLifeIcon(x, y) {
+  const skin = SKINS[currentSkin];
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(-Math.PI / 2);
-  ctx.strokeStyle = '#fff';
-  ctx.lineWidth   = 1.2;
+  ctx.scale(0.45, 0.45);
+  ctx.strokeStyle = skin.color;
+  ctx.lineWidth   = 1.2 / 0.45;
   ctx.lineJoin    = 'round';
-  ctx.beginPath();
-  ctx.moveTo( 9,  0);
-  ctx.lineTo(-6, -5);
-  ctx.lineTo(-3,  0);
-  ctx.lineTo(-6,  5);
-  ctx.closePath();
-  ctx.stroke();
+  skin.drawBody();
   ctx.restore();
 }
 
@@ -518,6 +601,11 @@ function drawHUD() {
 
   for (let i = 0; i < lives; i++)
     drawLifeIcon(W - 16 - i * 22, 18);
+
+  const skin = SKINS[currentSkin];
+  ctx.textAlign = 'left';
+  ctx.fillStyle = skin.color;
+  ctx.fillText(`[C] SKIN: ${skin.name}`, 14, H - 14);
 
 }
 
