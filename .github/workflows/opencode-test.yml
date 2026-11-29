@@ -1,0 +1,15 @@
+name: Test OpenCode
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --global @opencode/cli
+      - run: opencode run --standalone --model opencode/deepseek-v4.1-flash-free "Briefly describe this repository."
