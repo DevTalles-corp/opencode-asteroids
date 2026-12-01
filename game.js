@@ -68,6 +68,8 @@ const POWERUP_TTL       = 10;    // segundos antes de desaparecer sin recoger
 const SPEED_DURATION    = 5;     // duración del boost de velocidad
 const SPEED_MULTIPLIER  = 2;     // multiplicador de empuje
 const SPEED_DROP_CHANCE = 0.15;  // probabilidad de soltar al destruir un asteroide
+const SHIELD_DURATION   = 6;     // duración del escudo
+const SHIELD_DROP_CHANCE = 0.12; // probabilidad de soltar escudo al destruir un asteroide
 
 // ── Estrella fugaz ────────────────────────────────────────────────────────────
 const SHOOTING_STAR_RADIUS      = 10;
@@ -149,6 +151,7 @@ class Ship {
     this.invincible    = 3;
     this.shootCooldown = 0;
     this.speedTimer    = 0;
+    this.shieldTimer   = 0;
     this.dead          = false;
   }
 
@@ -157,6 +160,7 @@ class Ship {
     if (this.invincible    > 0) this.invincible    -= dt;
     if (this.shootCooldown > 0) this.shootCooldown -= dt;
     if (this.speedTimer    > 0) this.speedTimer    -= dt;
+    if (this.shieldTimer   > 0) this.shieldTimer   -= dt;
 
     const ROT   = 3.5;   // rad/s
     const THRUST = 260;  // px/s²
@@ -194,6 +198,9 @@ class Ship {
 
     ctx.save();
     ctx.translate(this.x, this.y);
+
+    if (this.shieldTimer > 0) this.drawShield();
+
     ctx.rotate(this.angle);
     ctx.strokeStyle = '#fff';
     ctx.lineWidth   = 1.5;
@@ -219,6 +226,20 @@ class Ship {
     }
 
     ctx.restore();
+  }
+
+  drawShield() {
+    const pulse = 1 + Math.sin(this.shieldTimer * 10) * 0.06;
+    const r     = (this.radius + 9) * pulse;
+    // Parpadeo suave en el último segundo
+    const fading = this.shieldTimer <= 1 && Math.floor(this.shieldTimer * 8) % 2 === 0;
+    const alpha  = fading ? 0.35 : 0.75;
+
+    ctx.strokeStyle = `rgba(68, 170, 255, ${alpha})`;
+    ctx.lineWidth   = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.stroke();
   }
 }
 
@@ -256,9 +277,10 @@ class Particle {
 
 // ── PowerUp ───────────────────────────────────────────────────────────────────
 class PowerUp {
-  constructor(x, y) {
+  constructor(x, y, type = 'speed') {
     this.x      = x;
     this.y      = y;
+    this.type   = type;
     this.radius = POWERUP_RADIUS;
     this.ttl    = POWERUP_TTL;
     this.rot    = 0;
@@ -281,8 +303,16 @@ class PowerUp {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.rot);
+    ctx.lineWidth = 1.5;
+
+    if (this.type === 'shield') this.drawShieldIcon(r);
+    else this.drawSpeedIcon(r);
+
+    ctx.restore();
+  }
+
+  drawSpeedIcon(r) {
     ctx.strokeStyle = '#3ff';
-    ctx.lineWidth   = 1.5;
 
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
@@ -297,8 +327,25 @@ class PowerUp {
     ctx.lineTo( 6,  0);
     ctx.lineTo( 0,  6);
     ctx.stroke();
+  }
 
-    ctx.restore();
+  drawShieldIcon(r) {
+    ctx.strokeStyle = '#4af';
+
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Silueta de escudo
+    ctx.beginPath();
+    ctx.moveTo(-6, -6);
+    ctx.lineTo( 0, -9);
+    ctx.lineTo( 6, -6);
+    ctx.lineTo( 6,  1);
+    ctx.quadraticCurveTo(6, 7, 0, 9);
+    ctx.quadraticCurveTo(-6, 7, -6, 1);
+    ctx.closePath();
+    ctx.stroke();
   }
 }
 
@@ -438,7 +485,8 @@ function explode(x, y, count = 8) {
 function killShip() {
   explode(ship.x, ship.y, 14);
   ship.dead = true;
-  ship.speedTimer = 0;
+  ship.speedTimer  = 0;
+  ship.shieldTimer = 0;
   lives--;
   if (lives <= 0) {
     state = 'gameover';
@@ -507,7 +555,8 @@ function update(dt) {
         score += POINTS[a.size];
         explode(a.x, a.y, a.size * 5);
         newAsteroids.push(...a.split());
-        if (Math.random() < SPEED_DROP_CHANCE) powerups.push(new PowerUp(a.x, a.y));
+        if (Math.random() < SPEED_DROP_CHANCE) powerups.push(new PowerUp(a.x, a.y, 'speed'));
+        if (Math.random() < SHIELD_DROP_CHANCE) powerups.push(new PowerUp(a.x, a.y, 'shield'));
       }
     }
   }
@@ -528,17 +577,18 @@ function update(dt) {
   shootingStars = shootingStars.filter(s => !s.dead);
   bullets       = bullets.filter(b => !b.dead);
 
-  // Nave vs power-up (refresca el temporizador a 5 s)
+  // Nave vs power-up (refresca el temporizador correspondiente)
   for (const p of powerups) {
     if (!p.dead && dist(ship, p) < ship.radius + p.radius) {
       p.dead = true;
-      ship.speedTimer = SPEED_DURATION;
+      if (p.type === 'shield') ship.shieldTimer = SHIELD_DURATION;
+      else ship.speedTimer = SPEED_DURATION;
     }
   }
   powerups = powerups.filter(p => !p.dead);
 
   // Nave vs asteroide / estrella fugaz
-  if (ship.invincible <= 0) {
+  if (ship.invincible <= 0 && ship.shieldTimer <= 0) {
     for (const a of asteroids) {
       if (dist(ship, a) < ship.radius + a.radius * 0.82) {
         killShip();
@@ -590,24 +640,30 @@ function drawHUD() {
   for (let i = 0; i < lives; i++)
     drawLifeIcon(W - 16 - i * 22, 18);
 
-  if (ship.speedTimer > 0) {
-    const ratio = Math.max(0, Math.min(1, ship.speedTimer / SPEED_DURATION));
-    const color = ship.speedTimer <= 1 ? '#f80' : '#3ff';
+  if (ship.speedTimer > 0)
+    drawStatusBar(36, 'VELOCIDAD', ship.speedTimer, SPEED_DURATION, '#3ff');
 
-    // Track
-    ctx.fillStyle = 'rgba(255,255,255,0.15)';
-    ctx.fillRect(14, 36, 140, 8);
+  if (ship.shieldTimer > 0)
+    drawStatusBar(54, 'ESCUDO', ship.shieldTimer, SHIELD_DURATION, '#4af');
+}
 
-    // Relleno proporcional al tiempo restante
-    ctx.fillStyle = color;
-    ctx.fillRect(14, 36, 140 * ratio, 8);
+function drawStatusBar(y, label, timer, duration, color) {
+  const ratio = Math.max(0, Math.min(1, timer / duration));
+  const fill  = timer <= 1 ? '#f80' : color;
 
-    // Etiqueta con el tiempo restante
-    ctx.textAlign  = 'left';
-    ctx.font       = '12px monospace';
-    ctx.fillStyle  = color;
-    ctx.fillText(`VELOCIDAD  ${ship.speedTimer.toFixed(1)}s`, 162, 44);
-  }
+  // Track
+  ctx.fillStyle = 'rgba(255,255,255,0.15)';
+  ctx.fillRect(14, y, 140, 8);
+
+  // Relleno proporcional al tiempo restante
+  ctx.fillStyle = fill;
+  ctx.fillRect(14, y, 140 * ratio, 8);
+
+  // Etiqueta con el tiempo restante
+  ctx.textAlign = 'left';
+  ctx.font      = '12px monospace';
+  ctx.fillStyle = fill;
+  ctx.fillText(`${label}  ${timer.toFixed(1)}s`, 162, y + 8);
 }
 
 function drawOverlay(title, sub) {

@@ -44,3 +44,4 @@ Luego visita `http://localhost:3000`.
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
 - Partículas de explosión al destruir asteroides
 - Power-up **Velocidad**: al destruir asteroides puede soltarse un icono cian que duplica el empuje durante 5 segundos (el HUD muestra el tiempo restante)
+- Power-up **Escudo**: al destruir asteroides puede soltarse un icono azul que rodea la nave con un aura protectora durante 6 segundos; mientras está activo, los impactos de asteroides y estrellas fugaces no restan vidas (el HUD muestra el tiempo restante)
