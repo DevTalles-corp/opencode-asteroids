@@ -44,3 +44,4 @@ Luego visita `http://localhost:3000`.
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
 - Partículas de explosión al destruir asteroides
 - Power-up **Velocidad**: al destruir asteroides puede soltarse un icono cian que duplica el empuje durante 5 segundos (el HUD muestra el tiempo restante)
+- Power-up **Triple**: icono magenta que dispara 3 balas en abanico durante 5 segundos (el HUD muestra el tiempo restante)
