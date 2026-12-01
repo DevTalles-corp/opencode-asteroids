@@ -459,9 +459,22 @@ function drawHUD() {
     drawLifeIcon(W - 16 - i * 22, 18);
 
   if (ship.speedTimer > 0) {
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#3ff';
-    ctx.fillText(`VELOCIDAD  ${Math.max(0, ship.speedTimer).toFixed(1)}s`, 14, H - 18);
+    const ratio = Math.max(0, Math.min(1, ship.speedTimer / SPEED_DURATION));
+    const color = ship.speedTimer <= 1 ? '#f80' : '#3ff';
+
+    // Track
+    ctx.fillStyle = 'rgba(255,255,255,0.15)';
+    ctx.fillRect(14, 36, 140, 8);
+
+    // Relleno proporcional al tiempo restante
+    ctx.fillStyle = color;
+    ctx.fillRect(14, 36, 140 * ratio, 8);
+
+    // Etiqueta con el tiempo restante
+    ctx.textAlign  = 'left';
+    ctx.font       = '12px monospace';
+    ctx.fillStyle  = color;
+    ctx.fillText(`VELOCIDAD  ${ship.speedTimer.toFixed(1)}s`, 162, 44);
   }
 }
 
