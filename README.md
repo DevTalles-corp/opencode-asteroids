@@ -24,11 +24,12 @@ Luego visita `http://localhost:3000`.
 
 ## Controles
 
-| Tecla     | Acción     |
-| --------- | ---------- |
-| `←` `→`   | Rotar nave |
-| `↑`       | Propulsar  |
-| `Espacio` | Disparar   |
+| Tecla     | Acción       |
+| --------- | ------------ |
+| `←` `→`   | Rotar nave   |
+| `↑`       | Propulsar    |
+| `Espacio` | Disparar     |
+| `F`       | Cambiar skin |
 
 ## Puntuación
 
@@ -43,3 +44,7 @@ Luego visita `http://localhost:3000`.
 - 3 vidas con invencibilidad temporal al reaparecer (parpadeo)
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
 - Partículas de explosión al destruir asteroides
+- Power-up **Velocidad**: al destruir asteroides puede soltarse un icono cian que duplica el empuje durante 5 segundos (el HUD muestra el tiempo restante)
+- Power-up **Escudo**: al destruir asteroides puede soltarse un icono azul que rodea la nave con un aura protectora durante 6 segundos; mientras está activo, los impactos de asteroides y estrellas fugaces no restan vidas (el HUD muestra el tiempo restante)
+- Power-up **Triple**: icono magenta que dispara 3 balas en abanico durante 5 segundos (el HUD muestra el tiempo restante)
+- **Skins** de nave: `F` cicla entre Clásica, Interceptor, Lanzadera y Fantasma (cambian forma, color y llama; solo estético)
