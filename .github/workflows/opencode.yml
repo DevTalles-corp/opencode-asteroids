@@ -3,8 +3,6 @@ name: opencode
 on:
   issue_comment:
     types: [created]
-  pull_request_review_comment:
-    types: [created]
 
 permissions:
   contents: write
@@ -21,14 +19,33 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          persist-credentials: false
 
-      - name: Run OpenCode
-        uses: dceoy/opencode-action@v1.1.0
+      - name: Instalar OpenCode
+        run: curl -fsSL https://opencode.ai | bash
+
+      - name: Ejecutar tarea con OpenCode
         env:
-          # Asegúrate de usar el nombre exacto de tu Secret (ej. ANTHROPIC_API_KEY, OPENAI_API_KEY, OPENCODE_API_KEY)
+          PATH: /home/runner/.opencode/bin:${{ env.PATH }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          model: anthropic/claude-sonnet-4-5 # Cambia esto por el modelo que estés usando
+        run: |
+          PROMPT="${{ github.event.issue.title }}: ${{ github.event.issue.body }} - Instrucción: ${{ github.event.comment.body }}"
+          opencode run "$PROMPT"
+
+      - name: Crear Pull Request con los cambios
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ -n $(git status -s) ]]; then
+            git config user.name "opencode-bot"
+            git config user.email "opencode@https://github.com"
+            BRANCH="opencode/issue-${{ github.event.issue.number }}"
+            git checkout -b "$BRANCH"
+            git add .
+            git commit -m "feat: cambios generados por opencode para #${{ github.event.issue.number }}"
+            git push -u origin "$BRANCH"
+            gh pr create --title "Implementación para #${{ github.event.issue.number }}" --body "Cambios generados automáticamente para el issue #${{ github.event.issue.number }}." --head "$BRANCH"
+          fi
