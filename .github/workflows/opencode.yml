@@ -1,0 +1,51 @@
+name: opencode
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  id-token: write
+
+jobs:
+  opencode:
+    if: |
+      contains(github.event.comment.body, '/oc') ||
+      contains(github.event.comment.body, '/opencode')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Instalar OpenCode
+        run: curl -fsSL https://opencode.ai/v2/install | bash
+
+      - name: Ejecutar tarea con OpenCode
+        env:
+          PATH: /home/runner/.opencode/bin:${{ env.PATH }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PROMPT="${{ github.event.issue.title }}: ${{ github.event.issue.body }} - Instrucción: ${{ github.event.comment.body }}"
+          opencode run "$PROMPT"
+
+      - name: Crear Pull Request con los cambios
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ -n $(git status -s) ]]; then
+            git config user.name "opencode-bot"
+            git config user.email "opencode@https://github.com"
+            BRANCH="opencode/issue-${{ github.event.issue.number }}"
+            git checkout -b "$BRANCH"
+            git add .
+            git commit -m "feat: cambios generados por opencode para #${{ github.event.issue.number }}"
+            git push -u origin "$BRANCH"
+            gh pr create --title "Implementación para #${{ github.event.issue.number }}" --body "Cambios generados automáticamente para el issue #${{ github.event.issue.number }}." --head "$BRANCH"
+          fi

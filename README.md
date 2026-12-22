@@ -24,11 +24,11 @@ Luego visita `http://localhost:3000`.
 
 ## Controles
 
-| Tecla     | Acción     |
-| --------- | ---------- |
-| `←` `→`   | Rotar nave |
-| `↑`       | Propulsar  |
-| `Espacio` | Disparar   |
+| Tecla              | Acción     |
+| ------------------ | ---------- |
+| `←` `→` / `A` `D`  | Rotar nave |
+| `↑` / `W`          | Propulsar  |
+| `Espacio`          | Disparar   |
 
 ## Puntuación
 
@@ -43,3 +43,5 @@ Luego visita `http://localhost:3000`.
 - 3 vidas con invencibilidad temporal al reaparecer (parpadeo)
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
 - Partículas de explosión al destruir asteroides
+- Power-up "Velocidad": aparece al destruir asteroides (máx. 2 en pantalla) y duplica el empuje durante 5 segundos (barra de progreso en el HUD)
+- Estrella fugaz: un asteroide especial por nivel que se mueve mucho más rápido, se desvanece y desaparece a los 5 segundos, y no se divide al ser destruido
