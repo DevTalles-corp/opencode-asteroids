@@ -82,6 +82,8 @@ const SKINS = [
     name: 'Clásica',
     color: '#fff',
     flame: 'rgba(255,130,0,0.85)',
+    scale: 1,
+    scoreMult: 1,
     drawBody() {
       ctx.beginPath();
       ctx.moveTo( 20,  0);
@@ -96,6 +98,8 @@ const SKINS = [
     name: 'Flecha',
     color: '#0cf',
     flame: 'rgba(0,200,255,0.9)',
+    scale: 1,
+    scoreMult: 1,
     drawBody() {
       ctx.beginPath();
       ctx.moveTo( 22,  0);
@@ -110,6 +114,8 @@ const SKINS = [
     name: 'Interceptor',
     color: '#ff4fd8',
     flame: 'rgba(255,79,216,0.9)',
+    scale: 1,
+    scoreMult: 1,
     drawBody() {
       ctx.beginPath();
       ctx.moveTo( 20,  0);
@@ -125,6 +131,8 @@ const SKINS = [
     name: 'Stealth',
     color: '#5fff5f',
     flame: 'rgba(95,255,95,0.85)',
+    scale: 1,
+    scoreMult: 1,
     drawBody() {
       ctx.beginPath();
       ctx.moveTo( 20,  0);
@@ -141,12 +149,41 @@ const SKINS = [
     name: 'Lanza',
     color: '#ffd23f',
     flame: 'rgba(255,210,63,0.9)',
+    scale: 1,
+    scoreMult: 1,
     drawBody() {
       ctx.beginPath();
       ctx.moveTo( 22,  0);
       ctx.lineTo(-12, -7);
       ctx.lineTo(-12,  7);
       ctx.closePath();
+      ctx.stroke();
+    },
+  },
+  {
+    name: 'Titán',
+    color: '#b44dff',
+    flame: 'rgba(180,77,255,0.9)',
+    scale: 2,
+    scoreMult: 2,
+    drawBody() {
+      ctx.beginPath();
+      ctx.moveTo( 20,  0);
+      ctx.lineTo(-12, -10);
+      ctx.lineTo( -6,   0);
+      ctx.lineTo(-12,  10);
+      ctx.closePath();
+      ctx.stroke();
+      // alas extra para distinguirla
+      ctx.beginPath();
+      ctx.moveTo( 2, -8);
+      ctx.lineTo(-10, -16);
+      ctx.lineTo(-14, -10);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo( 2,  8);
+      ctx.lineTo(-10,  16);
+      ctx.lineTo(-14,  10);
       ctx.stroke();
     },
   },
@@ -285,13 +322,15 @@ class ShootingStar extends Asteroid {
 class Ship {
   constructor() { this.reset(); }
 
+  get scale() { return SKINS[currentSkin].scale || 1; }
+  get scoreMult() { return SKINS[currentSkin].scoreMult || 1; }
+
   reset() {
     this.x      = W / 2;
     this.y      = H / 2;
     this.angle  = -Math.PI / 2;
     this.vx     = 0;
     this.vy     = 0;
-    this.radius = 12;
     this.thrusting     = false;
     this.invincible    = 3;
     this.shootCooldown = 0;
@@ -302,6 +341,8 @@ class Ship {
     this.shieldRechargeDelay = 0;
     this.dead          = false;
   }
+
+  get radius() { return 12 * this.scale; }
 
   update(dt) {
     if (this.dead) return;
@@ -348,15 +389,15 @@ class Ship {
   tryShoot() {
     if (this.shootCooldown > 0 || this.dead) return [];
     this.shootCooldown = 0.2;
-    const NOSE = 21;
+    const NOSE = 21 * this.scale;
     const px = Math.cos(this.angle);
     const py = Math.sin(this.angle);
     const ox = this.x + px * NOSE;
     const oy = this.y + py * NOSE;
 
     if (this.tripleShot > 0) {
-      const dx = -py * TRIPLE_SHOT_GAP;
-      const dy =  px * TRIPLE_SHOT_GAP;
+      const dx = -py * TRIPLE_SHOT_GAP * this.scale;
+      const dy =  px * TRIPLE_SHOT_GAP * this.scale;
       return [
         new Bullet(ox - dx, oy - dy, this.angle),
         new Bullet(ox, oy, this.angle),
@@ -375,8 +416,10 @@ class Ship {
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
     const skin = SKINS[currentSkin];
+    const s = this.scale;
+    ctx.scale(s, s);
     ctx.strokeStyle = skin.color;
-    ctx.lineWidth   = 1.5;
+    ctx.lineWidth   = 1.5 / s;
     ctx.lineJoin    = 'round';
 
     skin.drawBody();
@@ -400,7 +443,7 @@ class Ship {
       ctx.save();
       ctx.translate(this.x, this.y);
       ctx.beginPath();
-      ctx.arc(0, 0, SHIELD_RADIUS, 0, Math.PI * 2);
+      ctx.arc(0, 0, SHIELD_RADIUS * this.scale, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(0, 200, 255, 0.08)';
       ctx.fill();
       ctx.strokeStyle = `rgba(0, 200, 255, ${alpha.toFixed(2)})`;
@@ -590,7 +633,7 @@ function update(dt) {
       if (!a.dead && !b.dead && dist(b, a) < a.radius) {
         b.dead = true;
         a.dead = true;
-        score += POINTS[a.size];
+        score += POINTS[a.size] * ship.scoreMult;
         explode(a.x, a.y, a.size * 5);
         newAsteroids.push(...a.split());
         if (powerUps.length < POWERUP_MAX_ON_SCREEN)
@@ -604,7 +647,8 @@ function update(dt) {
   // Nave vs asteroide
   if (ship.invincible <= 0) {
     for (const a of asteroids) {
-      if (dist(ship, a) < ship.radius + a.radius * 0.82) {
+      const hitRadius = ship.shieldActive ? SHIELD_RADIUS * ship.scale : ship.radius;
+      if (dist(ship, a) < hitRadius + a.radius * 0.82) {
         if (ship.shieldActive) {
           a.dead = true;
           explode(a.x, a.y, a.size * 5);
