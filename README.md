@@ -29,6 +29,7 @@ Luego visita `http://localhost:3000`.
 | `←` `→`   | Rotar nave |
 | `↑`       | Propulsar  |
 | `Espacio` | Disparar   |
+| `Shift`   | Escudo     |
 
 ## Puntuación
 
@@ -43,3 +44,5 @@ Luego visita `http://localhost:3000`.
 - 3 vidas con invencibilidad temporal al reaparecer (parpadeo)
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
 - Partículas de explosión al destruir asteroides
+- Platillo enemigo que cruza la pantalla y dispara hacia la nave
+- Escudo de energía que bloquea los proyectiles enemigos mientras se mantiene pulsado `Shift`; se recarga al desactivarlo
