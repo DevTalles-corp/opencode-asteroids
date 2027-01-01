@@ -25,4 +25,4 @@ Clon de Asteroids en HTML5 Canvas + JavaScript puro. Sin dependencias, bundler, 
 
 ## Aviso sobre el README
 
-`README.md` menciona power-ups y "estrella fugaz", pero no existen en `game.js`. Trata el código como fuente de verdad.
+`README.md` menciona una "estrella fugaz" que no existe en `game.js`. Trata el código como fuente de verdad.
