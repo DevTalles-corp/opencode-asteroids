@@ -118,6 +118,85 @@ class Asteroid {
   }
 }
 
+// ── Power-up ──────────────────────────────────────────────────────────────────
+const POWERUP_DURATION    = 5;    // s
+const POWERUP_DROP_CHANCE = 0.25;
+const POWERUP_TTL         = 10;   // s en pantalla
+
+function drawTripleIcon() {
+  for (const a of [-0.4, 0, 0.4]) {
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.sin(a) * 8, -Math.cos(a) * 8);
+    ctx.stroke();
+  }
+}
+
+function drawSpeedIcon() {
+  ctx.beginPath();
+  ctx.moveTo(2, -8);
+  ctx.lineTo(-4, 0);
+  ctx.lineTo(1, 0);
+  ctx.lineTo(-2, 8);
+  ctx.lineTo(5, -1);
+  ctx.lineTo(0, -1);
+  ctx.closePath();
+  ctx.fill();
+}
+
+const POWERUP_TYPES = {
+  triple: { color: '#4ff',    fill: 'rgba(79, 255, 255, 0.15)',  drawIcon: drawTripleIcon },
+  speed:  { color: '#ffd34d', fill: 'rgba(255, 211, 77, 0.15)', drawIcon: drawSpeedIcon },
+};
+
+class PowerUp {
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+    this.radius = 12;
+    this.type = Math.random() < 0.5 ? 'triple' : 'speed';
+    this.ttl = POWERUP_TTL;
+    this.dead = false;
+    const angle = rand(0, Math.PI * 2);
+    const speed = rand(20, 40);
+    this.vx = Math.cos(angle) * speed;
+    this.vy = Math.sin(angle) * speed;
+    this.rot = 0;
+  }
+
+  update(dt) {
+    this.x = wrap(this.x + this.vx * dt, W);
+    this.y = wrap(this.y + this.vy * dt, H);
+    this.rot += dt * 2;
+    this.ttl -= dt;
+    if (this.ttl <= 0) this.dead = true;
+  }
+
+  draw() {
+    // Parpadeo cuando está a punto de desaparecer
+    if (this.ttl < 3 && Math.floor(this.ttl * 8) % 2 === 0) return;
+
+    const style = POWERUP_TYPES[this.type];
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.rot);
+
+    ctx.beginPath();
+    ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+    ctx.fillStyle = style.fill;
+    ctx.fill();
+    ctx.strokeStyle = style.color;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = style.color;
+    ctx.lineCap = 'round';
+    style.drawIcon();
+
+    ctx.restore();
+  }
+}
+
 // ── Ship ──────────────────────────────────────────────────────────────────────
 class Ship {
   constructor() { this.reset(); }
@@ -132,14 +211,21 @@ class Ship {
     this.thrusting     = false;
     this.invincible    = 3;
     this.shootCooldown = 0;
+    this.tripleTimer     = 0;
     this.speedBoostTimer = 0;
     this.dead          = false;
   }
 
+  applyPowerUp(type) {
+    if (type === 'triple') this.tripleTimer = POWERUP_DURATION;
+    else this.speedBoostTimer = POWERUP_DURATION;
+  }
+
   update(dt) {
     if (this.dead) return;
-    if (this.invincible    > 0) this.invincible    -= dt;
-    if (this.shootCooldown > 0) this.shootCooldown -= dt;
+    if (this.invincible     > 0) this.invincible     = Math.max(0, this.invincible - dt);
+    if (this.shootCooldown  > 0) this.shootCooldown  -= dt;
+    if (this.tripleTimer    > 0) this.tripleTimer    = Math.max(0, this.tripleTimer - dt);
     if (this.speedBoostTimer > 0) this.speedBoostTimer -= dt;
 
     const boost  = this.speedBoostTimer > 0 ? 2 : 1;
@@ -168,6 +254,10 @@ class Ship {
     const NOSE = 21;
     const ox = this.x + Math.cos(this.angle) * NOSE;
     const oy = this.y + Math.sin(this.angle) * NOSE;
+    if (this.tripleTimer > 0) {
+      const SPREAD = 0.21; // ±12°
+      return [-SPREAD, 0, SPREAD].map(offset => new Bullet(ox, oy, this.angle + offset));
+    }
     return [new Bullet(ox, oy, this.angle)];
   }
 
@@ -179,7 +269,9 @@ class Ship {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
-    ctx.strokeStyle = this.speedBoostTimer > 0 ? '#ffd34d' : '#fff';
+    ctx.strokeStyle = this.tripleTimer > 0     ? '#4ff'
+                    : this.speedBoostTimer > 0 ? '#ffd34d'
+                    : '#fff';
     ctx.lineWidth   = 1.5;
     ctx.lineJoin    = 'round';
 
@@ -235,63 +327,6 @@ class Particle {
     ctx.moveTo(this.x, this.y);
     ctx.lineTo(this.x - this.vx * 0.05, this.y - this.vy * 0.05);
     ctx.stroke();
-  }
-}
-
-// ── Power-up ──────────────────────────────────────────────────────────────────
-class PowerUp {
-  constructor(x, y) {
-    this.x  = x;
-    this.y  = y;
-    this.radius = 12;
-    this.type = 'speed';
-    this.ttl = 10;
-    this.dead = false;
-
-    const angle = rand(0, Math.PI * 2);
-    const speed = rand(20, 40);
-    this.vx = Math.cos(angle) * speed;
-    this.vy = Math.sin(angle) * speed;
-    this.rot = 0;
-  }
-
-  update(dt) {
-    this.x = wrap(this.x + this.vx * dt, W);
-    this.y = wrap(this.y + this.vy * dt, H);
-    this.rot += dt * 2;
-    this.ttl -= dt;
-    if (this.ttl <= 0) this.dead = true;
-  }
-
-  draw() {
-    // Parpadeo cuando está a punto de desaparecer
-    if (this.ttl < 3 && Math.floor(this.ttl * 8) % 2 === 0) return;
-
-    ctx.save();
-    ctx.translate(this.x, this.y);
-    ctx.rotate(this.rot);
-
-    ctx.beginPath();
-    ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 211, 77, 0.15)';
-    ctx.fill();
-    ctx.strokeStyle = '#ffd34d';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    // Rayo
-    ctx.beginPath();
-    ctx.moveTo(2, -8);
-    ctx.lineTo(-4, 0);
-    ctx.lineTo(1, 0);
-    ctx.lineTo(-2, 8);
-    ctx.lineTo(5, -1);
-    ctx.lineTo(0, -1);
-    ctx.closePath();
-    ctx.fillStyle = '#ffd34d';
-    ctx.fill();
-
-    ctx.restore();
   }
 }
 
@@ -394,7 +429,9 @@ function update(dt) {
         score += POINTS[a.size];
         explode(a.x, a.y, a.size * 5);
         newAsteroids.push(...a.split());
-        if (Math.random() < 0.15) powerups.push(new PowerUp(a.x, a.y));
+        if (Math.random() < POWERUP_DROP_CHANCE && !powerups.some(p => !p.dead)) {
+          powerups.push(new PowerUp(a.x, a.y));
+        }
       }
     }
   }
@@ -403,9 +440,9 @@ function update(dt) {
 
   // Nave vs power-up
   for (const p of powerups) {
-    if (!p.dead && dist(ship, p) < ship.radius + p.radius) {
+    if (dist(ship, p) < ship.radius + p.radius) {
       p.dead = true;
-      ship.speedBoostTimer = 5;
+      ship.applyPowerUp(p.type);
     }
   }
   powerups = powerups.filter(p => !p.dead);
@@ -454,6 +491,12 @@ function drawHUD() {
 
   for (let i = 0; i < lives; i++)
     drawLifeIcon(W - 16 - i * 22, 18);
+
+  if (ship.tripleTimer > 0) {
+    ctx.fillStyle = '#4ff';
+    ctx.textAlign = 'left';
+    ctx.fillText(`TRIPLE ${ship.tripleTimer.toFixed(1)}s`, 14, 46);
+  }
 
   if (ship.speedBoostTimer > 0) {
     ctx.fillStyle = '#ffd34d';
