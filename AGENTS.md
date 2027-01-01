@@ -22,7 +22,3 @@ Clon de Asteroids en HTML5 Canvas + JavaScript puro. Sin dependencias, bundler, 
 - Input: `keys` (tecla mantenida) y `justPressed` consumido de una sola lectura con `pressed(code)`. No leas `justPressed` directamente para acciones de un solo disparo.
 - Loop principal con `requestAnimationFrame`; `dt` en segundos y limitado a `0.05` para evitar saltos tras pestañas inactivas.
 - Textos de interfaz y comentarios en español.
-
-## Aviso sobre el README
-
-`README.md` menciona una "estrella fugaz" que no existe en `game.js`. Trata el código como fuente de verdad.

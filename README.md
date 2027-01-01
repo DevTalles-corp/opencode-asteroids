@@ -4,7 +4,7 @@ Clon del clásico arcade **Asteroids** implementado en canvas HTML5 puro, sin de
 
 ## Descripción
 
-Nave espacial en un campo de asteroides con envolvimiento de bordes (el espacio es toroidal). Destruye asteroides para sumar puntos: los grandes se parten en medianos, los medianos en pequeños. Al destruir asteroides pueden aparecer power-ups de triple disparo.
+Nave espacial en un campo de asteroides con envolvimiento de bordes (el espacio es toroidal). Destruye asteroides para sumar puntos: los grandes se parten en medianos, los medianos en pequeños. Al destruir asteroides pueden aparecer power-ups de triple disparo o velocidad, y un platillo enemigo cruza la pantalla disparando hacia la nave.
 
 ## Tecnologías
 
@@ -34,11 +34,12 @@ Luego visita `http://localhost:3000`.
 
 ## Puntuación
 
-| Asteroide | Puntos |
+| Objetivo  | Puntos |
 | --------- | ------ |
-| Grande    | 20     |
-| Mediano   | 50     |
-| Pequeño   | 100    |
+| Asteroide grande  | 20  |
+| Asteroide mediano | 50  |
+| Asteroide pequeño | 100 |
+| Platillo enemigo  | 200 |
 
 ## Características
 
