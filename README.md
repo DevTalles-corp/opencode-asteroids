@@ -29,6 +29,7 @@ Luego visita `http://localhost:3000`.
 | `←` `→`   | Rotar nave |
 | `↑`       | Propulsar  |
 | `Espacio` | Disparar   |
+| `Q` `E`   | Cambiar skin de la nave |
 
 ## Puntuación
 
@@ -46,3 +47,4 @@ Luego visita `http://localhost:3000`.
 - Power-ups soltados por algunos asteroides (uno activo a la vez, tipo al azar):
   - **Triple disparo** (cian): la nave dispara 3 balas en abanico (±12°) durante 5 segundos
   - **Velocidad** (ámbar): duplica giro y propulsión durante 5 segundos
+- 4 skins de nave (clásica, neón, ámbar y caza) con cambio en partida y persistencia en `localStorage`
